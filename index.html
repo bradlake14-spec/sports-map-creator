@@ -141655,17 +141655,18 @@ function fanStats(x) {
 }
 /* histogram: 21 bins of 5 points (0–4 … 95–99, 100) */
 function fanChartSVG(x, w = 300, h = 70, opt = {}) {
-  const bins = new Array(21).fill(0); for (const v of x) bins[Math.min(20, Math.floor(v / 5))]++;
-  const mx = Math.max(...bins, 1), bw = w / 21, mean = x.reduce((p, q) => p + q, 0) / x.length, axis = opt.axis !== false, H = h - (axis ? 13 : 0);
+  const one = !!opt.pct, nb = one ? 101 : 21, st = one ? 1 : 5; // whole fanbase: one bar per score; samples: bars of 5 points
+  const bins = new Array(nb).fill(0); for (const v of x) bins[Math.min(nb - 1, Math.floor(v / st))]++;
+  const mx = Math.max(...bins, 1), bw = w / nb, gap = one ? Math.min(.6, bw * .2) : 1, mean = x.reduce((p, q) => p + q, 0) / x.length, axis = opt.axis !== false, H = h - (axis ? 13 : 0);
   let s = `<svg class="fanchart${opt.a ? " clickable" : ""}"${opt.a ? ` data-fa="${esc(opt.a)}" data-fb="${esc(opt.b)}"` : ""} viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="${opt.pct ? "Opinions of the whole fanbase" : `Opinions of ${x.length} fans`}, average ${Math.round(mean)}">`;
-  bins.forEach((c, i) => { const bh = c / mx * (H - 2), mid = i * 5 + 2; s += `<rect x="${(i * bw + .5).toFixed(1)}" y="${(H - bh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${vColor(Math.min(100, mid))}" rx="1" data-bin="${i}"><title>${i === 20 ? "100" : `${i * 5}–${i * 5 + 4}`}: ${opt.pct ? `${(c / x.length * 100).toFixed(1)}% of fans` : `${c} fans (${(c / x.length * 100).toFixed(1)}%)`}${opt.a ? ` · click to meet one${opt.pct ? " from the sample" : ""}` : ""}</title></rect>`; });
-  const mxp = mean / 100 * w * 20 / 21 + bw / 2;
+  bins.forEach((c, i) => { const bh = c / mx * (H - 2), mid = one ? i : i * 5 + 2; s += `<rect x="${(i * bw + gap / 2).toFixed(2)}" y="${(H - bh).toFixed(1)}" width="${Math.max(.3, bw - gap).toFixed(2)}" height="${bh.toFixed(1)}" fill="${vColor(Math.min(100, mid))}" rx="${one ? 0 : 1}" data-bin="${one ? Math.min(20, Math.floor(i / 5)) : i}"${one ? ` data-sc="${i}"` : ""}><title>${one ? i : i === 20 ? "100" : `${i * 5}–${i * 5 + 4}`}: ${opt.pct ? `${(c / x.length * 100).toFixed(1)}% of fans` : `${c} fans (${(c / x.length * 100).toFixed(1)}%)`}${opt.a ? ` · click to meet one${opt.pct ? " from the sample" : ""}` : ""}</title></rect>`; });
+  const mxp = mean / 100 * w * (nb - 1) / nb + bw / 2;
   s += `<line x1="${mxp.toFixed(1)}" x2="${mxp.toFixed(1)}" y1="0" y2="${H}" stroke="#17202a" stroke-width="1.2" stroke-dasharray="3 2"/>`;
-  if (axis) { s += `<line x1="0" x2="${w}" y1="${H + .5}" y2="${H + .5}" stroke="#d5d9de"/>`; for (const t of [0, 25, 50, 75, 100]) s += `<text x="${(t / 100 * w * 20 / 21 + bw / 2).toFixed(1)}" y="${h - 2}" font-size="9" text-anchor="middle" fill="#7b8794">${t}</text>`; }
+  if (axis) { s += `<line x1="0" x2="${w}" y1="${H + .5}" y2="${H + .5}" stroke="#d5d9de"/>`; for (const t of [0, 25, 50, 75, 100]) s += `<text x="${(t / 100 * w * (nb - 1) / nb + bw / 2).toFixed(1)}" y="${h - 2}" font-size="9" text-anchor="middle" fill="#7b8794">${t}</text>`; }
   return s + `</svg>`;
 }
 function fanBodyHTML(a, b, opt = {}) {
-  const v = getV(a, b), whole = (PREFS.fanView || "dist") !== "fans", x = whole ? fanWhole(a, b, v) : fanSample(a, b, v), st = fanStats(x), pc = n => { const p = n / x.length * 100; return (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%"; };
+  const v = getV(a, b), whole = (PREFS.fanView || "dist") !== "fans", x = whole ? fanWhole(a, b, v, 16000) : fanSample(a, b, v), st = fanStats(x), pc = n => { const p = n / x.length * 100; return (p >= 10 ? Math.round(p) : p >= .1 ? p.toFixed(1) : "<0.1") + "%"; };
   const bars = st.bands.map(([nm, p, mid]) => `<span class="fbband" style="flex:${Math.max(p, .0001)};background:${vColor(mid)};color:${textOn(vColor(mid))}" title="${nm}: ${(p * 100).toFixed(1)}%">${p >= .09 ? Math.round(p * 100) + "%" : ""}</span>`).join("");
   return `${whole ? fanChartSVG(x, 320, opt.h || 78, { a, b, pct: true }) : fanDotsSVG(a, b, x, 320)}
     <div class="fbbands">${bars}</div>
@@ -141723,10 +141724,10 @@ function fanTraits(a) {
 const FANAS = new Map();
 /* the entire fanbase (as percentages): the same recipe as the samples, drawn at a much larger size so it is smooth */
 const FAN_WHOLE_N = 4000, FANWH = new Map();
-function fanWhole(a, b, v) {
+function fanWhole(a, b, v, N = FAN_WHOLE_N) {
   if (v == null) v = getV(a, b); v = clamp(Math.round(+v), 0, 100);
-  const g = fanAgree(a, b), key = a + ">" + b + "#" + v + "#" + (S.riv[rkey(a, b)] ? S.riv[rkey(a, b)].i : -1) + "#" + g; if (FANWH.has(key)) return FANWH.get(key);
-  const out = fanValues(a, b, v, g, FAN_WHOLE_N); if (FANWH.size > 1500) FANWH.clear(); FANWH.set(key, out); return out;
+  const g = fanAgree(a, b), key = a + ">" + b + "#" + v + "#" + (S.riv[rkey(a, b)] ? S.riv[rkey(a, b)].i : -1) + "#" + g + "#" + N; if (FANWH.has(key)) return FANWH.get(key);
+  const out = fanValues(a, b, v, g, N); if (FANWH.size > 1500) FANWH.clear(); FANWH.set(key, out); return out;
 }
 /* the pair's 500 opinions, handed out to the same 500 fans every time: fans' traits decide who gets the warm and cold ones */
 function fanSample(a, b, v) {
@@ -141800,8 +141801,8 @@ function wireFanClicks(root) {
   root.addEventListener("click", e => {
     const m = e.target.closest("[data-meet]"); if (m) { openFan(m.dataset.meet); return; }
     const bin = e.target.closest("rect[data-bin]"), svg = e.target.closest("svg[data-fa]"); if (!bin || !svg) return;
-    const a = svg.dataset.fa, b = svg.dataset.fb, x = fanSample(a, b), k = +bin.dataset.bin, ids = []; x.forEach((v, i) => { if (Math.min(20, Math.floor(v / 5)) === k) ids.push(i); });
-    if (!ids.length) { let best = Infinity; x.forEach((v, i) => { const d = Math.abs(Math.min(20, Math.floor(v / 5)) - k); if (d < best) { best = d; ids.length = 0; } if (d === best) ids.push(i); }); }
+    const a = svg.dataset.fa, b = svg.dataset.fb, x = fanSample(a, b), k = +bin.dataset.bin, sc = bin.dataset.sc != null ? +bin.dataset.sc : null, at = v => sc != null ? Math.abs(v - sc) : Math.abs(Math.min(20, Math.floor(v / 5)) - k), ids = [];
+    { let best = Infinity; x.forEach((v, i) => { const d = at(v); if (d < best) { best = d; ids.length = 0; } if (d === best) ids.push(i); }); }
     if (ids.length) openFan(a, ids[Math.floor(Math.random() * ids.length)]);
   });
 }
