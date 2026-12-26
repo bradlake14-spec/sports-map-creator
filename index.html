@@ -141442,7 +141442,7 @@ function openViewPop(P, X, sx, sy, r) {
       <div class="vplab">${sw(a)}<b>${esc(tm(a).s || tm(a).n)}</b> sees ${sw(b)}<b>${esc(tm(b).s || tm(b).n)}</b><span class="vword" data-w>${vWord(v)}</span></div>
       <div class="vpctl"><input type="range" min="0" max="100" value="${v}" data-vr><input type="number" class="vnum" min="0" max="100" value="${v}" data-vn style="background:${vColor(v)};color:${textOn(vColor(v))}">${v5H(v, "data-v5")}</div>
       ${main ? `<div class="vppre">${PRESETS.map(([n, w]) => `<button data-pre="${n}" style="border-color:${vColor(n)}">${w}</button>`).join("")}</div>` : ""}
-      <div class="vpchart" data-fc title="${FANS_N} ${esc(tm(a).s || tm(a).n)} fans' opinions — click for details">${fanMiniSVG(a, b, v)}</div>
+      <div class="vpchart" data-fc title="How all ${esc(tm(a).s || tm(a).n)} fans feel — click for details">${fanMiniSVG(a, b, v)}</div>
       <textarea class="vpnote" data-vnote rows="${getNote(a, b) ? 2 : 1}" placeholder="Why? (optional note)">${esc(getNote(a, b))}</textarea></div>`; };
   el.innerHTML = (INV() ? rowH(X, P, true) + rowH(P, X, false) : rowH(P, X, true) + rowH(X, P, false)) + `<label class="chk vplink"><input type="checkbox" data-link ${PREFS.mxLink ? "checked" : ""}> Both sides at once</label>${S.riv[rkey(P, X)] ? `<div class="mini rheat" data-rheat>🔥 ${esc(S.riv[rkey(P, X)].n || "Rivalry")} heat <b>${S.riv[rkey(P, X)].i}</b>${PREFS.rivSync === false ? " (not linked to views)" : ""}</div>` : ""}<div class="vpfoot"><button class="btn sm" data-sw>Switch to ${esc(tm(X).s || tm(X).n)}'s eyes</button><button class="btn sm" data-x>Done</button></div>`;
   const W_ = $("#mapwrap").getBoundingClientRect(), w = 300;
@@ -141591,7 +141591,7 @@ function fanAgreeSrc(a, b) {
 const fanAgree = (a, b) => fanAgreeSrc(a, b)[0];
 const agreeWord = g => g >= .85 ? "Unanimous" : g >= .5 ? "Very united" : g >= .15 ? "United" : g > -.15 ? "Automatic" : g > -.5 ? "Mixed" : g > -.85 ? "Divided" : "Split in two";
 function setFanAgree(level, key, g) { S.fagree = S.fagree || {}; const o = S.fagree[level] = S.fagree[level] || {}; if (g == null || isNaN(g)) delete o[key]; else o[key] = clamp(Math.round(g * 100) / 100, -1, 1); }
-function fanValues(a, b, v, g = fanAgree(a, b)) {
+function fanValues(a, b, v, g = fanAgree(a, b), FANS_N = 500) {
   if (v == null) v = getV(a, b);
   v = clamp(Math.round(+v), 0, 100); const score = v; v = fanMean(v, g);
   // seeded random (stable per pair, direction and score)
@@ -141657,20 +141657,20 @@ function fanStats(x) {
 function fanChartSVG(x, w = 300, h = 70, opt = {}) {
   const bins = new Array(21).fill(0); for (const v of x) bins[Math.min(20, Math.floor(v / 5))]++;
   const mx = Math.max(...bins, 1), bw = w / 21, mean = x.reduce((p, q) => p + q, 0) / x.length, axis = opt.axis !== false, H = h - (axis ? 13 : 0);
-  let s = `<svg class="fanchart${opt.a ? " clickable" : ""}"${opt.a ? ` data-fa="${esc(opt.a)}" data-fb="${esc(opt.b)}"` : ""} viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="Opinions of ${x.length} fans, average ${Math.round(mean)}">`;
-  bins.forEach((c, i) => { const bh = c / mx * (H - 2), mid = i * 5 + 2; s += `<rect x="${(i * bw + .5).toFixed(1)}" y="${(H - bh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${vColor(Math.min(100, mid))}" rx="1" data-bin="${i}"><title>${i === 20 ? "100" : `${i * 5}–${i * 5 + 4}`}: ${c} fans (${(c / x.length * 100).toFixed(1)}%)${opt.a ? " · click to meet one" : ""}</title></rect>`; });
+  let s = `<svg class="fanchart${opt.a ? " clickable" : ""}"${opt.a ? ` data-fa="${esc(opt.a)}" data-fb="${esc(opt.b)}"` : ""} viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="${opt.pct ? "Opinions of the whole fanbase" : `Opinions of ${x.length} fans`}, average ${Math.round(mean)}">`;
+  bins.forEach((c, i) => { const bh = c / mx * (H - 2), mid = i * 5 + 2; s += `<rect x="${(i * bw + .5).toFixed(1)}" y="${(H - bh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="${vColor(Math.min(100, mid))}" rx="1" data-bin="${i}"><title>${i === 20 ? "100" : `${i * 5}–${i * 5 + 4}`}: ${opt.pct ? `${(c / x.length * 100).toFixed(1)}% of fans` : `${c} fans (${(c / x.length * 100).toFixed(1)}%)`}${opt.a ? ` · click to meet one${opt.pct ? " from the sample" : ""}` : ""}</title></rect>`; });
   const mxp = mean / 100 * w * 20 / 21 + bw / 2;
   s += `<line x1="${mxp.toFixed(1)}" x2="${mxp.toFixed(1)}" y1="0" y2="${H}" stroke="#17202a" stroke-width="1.2" stroke-dasharray="3 2"/>`;
   if (axis) { s += `<line x1="0" x2="${w}" y1="${H + .5}" y2="${H + .5}" stroke="#d5d9de"/>`; for (const t of [0, 25, 50, 75, 100]) s += `<text x="${(t / 100 * w * 20 / 21 + bw / 2).toFixed(1)}" y="${h - 2}" font-size="9" text-anchor="middle" fill="#7b8794">${t}</text>`; }
   return s + `</svg>`;
 }
 function fanBodyHTML(a, b, opt = {}) {
-  const v = getV(a, b), x = fanSample(a, b, v), st = fanStats(x);
+  const v = getV(a, b), whole = (PREFS.fanView || "dist") !== "fans", x = whole ? fanWhole(a, b, v) : fanSample(a, b, v), st = fanStats(x), pc = n => { const p = n / x.length * 100; return (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%"; };
   const bars = st.bands.map(([nm, p, mid]) => `<span class="fbband" style="flex:${Math.max(p, .0001)};background:${vColor(mid)};color:${textOn(vColor(mid))}" title="${nm}: ${(p * 100).toFixed(1)}%">${p >= .09 ? Math.round(p * 100) + "%" : ""}</span>`).join("");
-  return `${(PREFS.fanView || "dist") === "fans" ? fanDotsSVG(a, b, x, 320) : fanChartSVG(x, 320, opt.h || 78, { a, b })}
+  return `${whole ? fanChartSVG(x, 320, opt.h || 78, { a, b, pct: true }) : fanDotsSVG(a, b, x, 320)}
     <div class="fbbands">${bars}</div>
-    ${Math.abs(st.mean - v) >= .5 ? `<div class="mini" style="margin:2px 0">Near 0 and 100 the fans are eased in, since ${FANS_N} real fans never all give the same number: a score of ${v} means a fans' average of ${st.mean.toFixed(1)}.</div>` : ""}
-    <div class="fbstats mini">Average <b>${st.mean.toFixed(st.mean % 1 ? 1 : 0)}</b> · median <b>${st.median}</b> · middle 80%: <b>${st.p10}–${st.p90}</b> · spread <b>${st.sd.toFixed(0)}</b>${st.zero ? ` · ${st.zero} gave a 0` : ""}${st.hundred ? ` · ${st.hundred} gave 100` : ""}</div>
+    ${Math.abs(st.mean - v) >= .5 ? `<div class="mini" style="margin:2px 0">Near 0 and 100 the fans are eased in, since real fans never all give the same number: a score of ${v} means a fans' average of ${st.mean.toFixed(1)}.</div>` : ""}
+    <div class="fbstats mini">Average <b>${st.mean.toFixed(st.mean % 1 ? 1 : 0)}</b> · median <b>${st.median}</b> · middle 80%: <b>${st.p10}–${st.p90}</b> · spread <b>${st.sd.toFixed(0)}</b>${st.zero ? ` · ${whole ? pc(st.zero) : st.zero} gave a 0` : ""}${st.hundred ? ` · ${whole ? pc(st.hundred) : st.hundred} gave 100` : ""}</div>
     <div class="fbstats mini">${st.bands.filter(([, p]) => p >= .005).map(([nm, p]) => `${nm} ${(p * 100).toFixed(p < .1 ? 1 : 0)}%`).join(" · ")}</div>`;
 }
 function agreeCtlHTML(a, b) {
@@ -141700,12 +141700,12 @@ function wireAgree(root, rerender) {
   root.addEventListener("change", e => { if (!e.target.closest("[data-agree]")) return; if (live) { live = false; UNDO.commit(); } rerender(); });
   root.addEventListener("click", e => { const x = e.target.closest("[data-agreex]"); if (!x) return; UNDO.change(() => setFanAgree(x.dataset.agreex, x.dataset.k, null)); rerender(); });
 }
-const fanMiniSVG = (a, b, v) => fanChartSVG(fanSample(a, b, v), 300, 30, { axis: false });
+const fanMiniSVG = (a, b, v) => fanChartSVG(fanWhole(a, b, v), 300, 30, { axis: false, pct: true });
 function openFans(a, b) {
   const rv = S.riv[rkey(a, b)], d = Math.round(hav(tm(a).lon, tm(a).lat, tm(b).lon, tm(b).lat) * .621);
-  const blocks = () => `${fanBlockHTML(a, b)}${fanBlockHTML(b, a)}<p class="mini">${(PREFS.fanView || "dist") === "fans" ? "Every dot is one fan, stacked at the score they gave. Hover for the fan's number; click a dot to meet that fan." : "Click a bar to meet a fan from that part of the chart."}</p>`;
+  const blocks = () => `${fanBlockHTML(a, b)}${fanBlockHTML(b, a)}<p class="mini">${(PREFS.fanView || "dist") === "fans" ? "Every dot is one fan, stacked at the score they gave. Hover for the fan's number; click a dot to meet that fan." : `Percentages are of each team's entire fanbase. Click a bar to meet a fan from that part of the chart (one of the ${FANS_N} in the sample).`}</p>`;
   modal(`<div class="fvhead"><h3>What the fans think · ${esc(tm(a).s || tm(a).n)} &amp; ${esc(tm(b).s || tm(b).n)}</h3><div class="seg mini fvseg"><button data-fv="dist" class="${(PREFS.fanView || "dist") === "dist" ? "on" : ""}">Overall</button><button data-fv="fans" class="${PREFS.fanView === "fans" ? "on" : ""}">All ${FANS_N} fans</button></div></div>
-    <p class="mini">A sample of ${FANS_N} fans of each team, each giving the other team a score from 0 (hate) to 100 (love). The team's opinion score is the average of its fans. How spread out they are depends on how strong the feeling is${rv ? `, the rivalry (heat ${rv.i})` : ""} and the distance (${d.toLocaleString()} mi).</p>
+    <p class="mini">Every fan gives the other team a score from 0 (hate) to 100 (love), and the team's opinion score is the average of its fans. <b>Overall</b> shows each entire fanbase as percentages; <b>All ${FANS_N} fans</b> shows a sample of ${FANS_N} fans you can meet one by one. How spread out they are depends on how strong the feeling is${rv ? `, the rivalry (heat ${rv.i})` : ""} and the distance (${d.toLocaleString()} mi).</p>
     <div id="fvbody">${blocks()}</div>`, [["Close", "pri"]], () => { const box = $("#mbox"); wireFanClicks(box); wireAgree(box, () => { $("#fvbody").innerHTML = blocks(); }); box.addEventListener("click", e => { const t = e.target.closest("[data-fv]"); if (!t) return; PREFS.fanView = t.dataset.fv; savePrefs(); box.querySelectorAll("[data-fv]").forEach(x => x.classList.toggle("on", x === t)); $("#fvbody").innerHTML = blocks(); }); }, false);
 }
 
@@ -141721,6 +141721,13 @@ function fanTraits(a) {
   FANTR.set(a, out); return out;
 }
 const FANAS = new Map();
+/* the entire fanbase (as percentages): the same recipe as the samples, drawn at a much larger size so it is smooth */
+const FAN_WHOLE_N = 4000, FANWH = new Map();
+function fanWhole(a, b, v) {
+  if (v == null) v = getV(a, b); v = clamp(Math.round(+v), 0, 100);
+  const g = fanAgree(a, b), key = a + ">" + b + "#" + v + "#" + (S.riv[rkey(a, b)] ? S.riv[rkey(a, b)].i : -1) + "#" + g; if (FANWH.has(key)) return FANWH.get(key);
+  const out = fanValues(a, b, v, g, FAN_WHOLE_N); if (FANWH.size > 1500) FANWH.clear(); FANWH.set(key, out); return out;
+}
 /* the pair's 500 opinions, handed out to the same 500 fans every time: fans' traits decide who gets the warm and cold ones */
 function fanSample(a, b, v) {
   if (v == null) v = getV(a, b); v = clamp(Math.round(+v), 0, 100);
@@ -141794,6 +141801,7 @@ function wireFanClicks(root) {
     const m = e.target.closest("[data-meet]"); if (m) { openFan(m.dataset.meet); return; }
     const bin = e.target.closest("rect[data-bin]"), svg = e.target.closest("svg[data-fa]"); if (!bin || !svg) return;
     const a = svg.dataset.fa, b = svg.dataset.fb, x = fanSample(a, b), k = +bin.dataset.bin, ids = []; x.forEach((v, i) => { if (Math.min(20, Math.floor(v / 5)) === k) ids.push(i); });
+    if (!ids.length) { let best = Infinity; x.forEach((v, i) => { const d = Math.abs(Math.min(20, Math.floor(v / 5)) - k); if (d < best) { best = d; ids.length = 0; } if (d === best) ids.push(i); }); }
     if (ids.length) openFan(a, ids[Math.floor(Math.random() * ids.length)]);
   });
 }
@@ -144618,7 +144626,7 @@ async function importLeague() {
         if (a === b) tip.style.display = "none";
         else {
           const r = S.riv[rkey(a, b)];
-          const fl = (x, y) => { if (!isSetV(x, y)) return ""; const st = fanStats(fanSample(x, y)); return `<br><span style="color:#66727e;font-size:11px">${esc(nm(x))} fans: ${Math.round((st.bands[0][1] + st.bands[1][1]) * 100)}% dislike or hate · ${Math.round((st.bands[5][1] + st.bands[6][1]) * 100)}% like or love</span>`; };
+          const fl = (x, y) => { if (!isSetV(x, y)) return ""; const st = fanStats(fanWhole(x, y)); return `<br><span style="color:#66727e;font-size:11px">${esc(nm(x))} fans: ${Math.round((st.bands[0][1] + st.bands[1][1]) * 100)}% dislike or hate · ${Math.round((st.bands[5][1] + st.bands[6][1]) * 100)}% like or love</span>`; };
           tip.innerHTML = `${line(a, b)}${fl(a, b)}<br>${line(b, a)}${fl(b, a)}${r ? `<br><span style="color:#b4541a">🔥 ${esc(r.n || "Rivalry")} · heat ${r.i}</span>` : ""}${!isSetV(a, b) && !isSetV(b, a) ? `<br><span style="color:#8a949e">Click to set</span>` : ""}`;
           tip.style.display = "block"; const R = host.getBoundingClientRect();
           tip.style.left = Math.min(e.clientX - R.left + 14, R.width - tip.offsetWidth - 8) + "px"; tip.style.top = Math.min(e.clientY - R.top + 16, R.height - tip.offsetHeight - 8) + "px";
